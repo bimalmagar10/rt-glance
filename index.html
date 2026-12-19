@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RT-Glance: Context-Aware Adaptive Reasoning for Driving VLAs</title>
+<meta name="description" content="RT-Glance adapts the computation of a reasoning driving VLA to the driving context and runs Alpamayo-R1 and Alpamayo 1.5 in about 81 ms per step on an H100, 2.1× faster than FlashDrive.">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <b class="grad-text">RT-Glance</b>
+    <ul>
+      <li><a href="#abstract">Abstract</a></li>
+      <li><a href="#problem">Problem</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#bibtex">BibTeX</a></li>
+    </ul>
+  </div>
+  <div class="progress"></div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="name grad-text">RT-Glance</p>
+    <h1>Context-Aware Adaptive Reasoning for Driving VLAs</h1>
+    <ul class="authors">
+      <li>Bimal Thapa Magar<sup>1</sup></li>
+      <li>Dawei Chen<sup>2</sup></li>
+      <li>Yingcong Li<sup>3</sup></li>
+      <li>Qingzhao Zhang<sup>4</sup></li>
+      <li>Liangkai Liu<sup>1</sup></li>
+    </ul>
+    <ul class="affiliations">
+      <li><sup>1</sup>Texas Tech University</li>
+      <li><sup>2</sup>Toyota InfoTech Labs</li>
+      <li><sup>3</sup>NJIT</li>
+      <li><sup>4</sup>University of Arizona</li>
+    </ul>
+    <nav class="buttons">
+      <span class="button off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM14 3.5V8h4.5z"/></svg>Paper <small>coming soon</small></span>
+      <span class="button off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.6 16.6 4 12l4.6-4.6L10 8.8 6.8 12l3.2 3.2zm6.8 0L14 15.2l3.2-3.2L14 8.8l1.4-1.4L20 12z"/></svg>Code <small>coming soon</small></span>
+      <a class="button" href="#video"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zm6 3.5v7l6-3.5z"/></svg>Video</a>
+      <a class="button" href="#results"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>Results</a>
+      <a class="button" href="#bibtex"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h4l2-4V7H5v6h3zm8 0h4l2-4V7h-6v6h3z"/></svg>BibTeX</a>
+    </nav>
+  </div>
+</header>
+
+<section id="video" style="padding-top: 8px">
+  <div class="wrap reveal">
+    <figure>
+      <div class="frame"><video src="static/videos/rt_glance_overview.mp4" poster="static/images/overview_poster.jpg" width="1920" height="1080" controls muted playsinline preload="metadata" style="width: 100%"></video></div>
+      <figcaption><strong>RT-Glance in a minute and a half:</strong> why driving VLAs miss the deadline, how the previous plan decides what is recomputed, and what it achieves.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <ul class="stats">
+      <li class="reveal"><b class="grad-text" data-count="81" data-suffix=" ms">81 ms</b><span>per step on an H100</span><small>Alpamayo-R1; 82 ms on Alpamayo 1.5</small></li>
+      <li class="reveal" style="--d: .08s"><b class="grad-text" data-count="99" data-suffix="%">99%</b><span>of steps within 100 ms</span><small>FlashDrive finishes none</small></li>
+      <li class="reveal" style="--d: .16s"><b class="grad-text" data-count="2.1" data-suffix="×">2.1×</b><span>faster than FlashDrive</span><small>172 ms and 174 ms per step</small></li>
+      <li class="reveal" style="--d: .24s"><b class="grad-text">10–12×</b><span>faster than the original</span><small>830 ms and 979 ms per step</small></li>
+      <li class="reveal" style="--d: .32s"><b class="grad-text" data-count="2.7" data-suffix="×">2.7×</b><span>faster on Jetson AGX Thor</span><small>Alpamayo 2 Edge, no accuracy loss</small></li>
+    </ul>
+  </div>
+</section>
+
+<section id="abstract">
+  <div class="wrap reveal">
+    <p class="eyebrow">Overview</p>
+    <h2>Abstract</h2>
+    <p class="abstract">Vision-language-action (VLA) models offer a promising paradigm for autonomous driving. However, their high inference latency hinders real-time deployment on edge devices: a 10&nbsp;Hz planner allows 100&nbsp;ms per step, but Alpamayo-R1 takes 172&nbsp;ms on an H100 GPU even with FlashDrive, the state-of-the-art acceleration pipeline. Existing driving VLAs perform context-agnostic computation, processing all camera views at every step regardless of their relevance to the driving task. Our key insight is that the amount and spatial distribution of visual information required for accurate planning vary significantly across driving contexts, presenting an untapped opportunity for inference optimization. We present <strong>RT-Glance</strong>, a lightweight framework that adapts reasoning VLA computation to the driving context. Unlike existing acceleration techniques, RT-Glance determines where computation is needed before processing new frames. It projects a corridor along the model’s previous trajectory into each camera, encodes only the cameras that see it, and refreshes the tokens that a small learned scorer ranks highest. All other tokens stay stale rather than removed, so the model still sees the whole scene. Because a wrong plan could then keep itself from being corrected, RT-Glance bounds every token’s age and refreshes the whole scene at low speed. We evaluate RT-Glance on three Alpamayo models ranging from 2B to 10B parameters across server and edge GPUs. On an H100, RT-Glance runs Alpamayo-R1 and Alpamayo&nbsp;1.5 in about 81&nbsp;ms per step and meets the deadline in 99% of the steps, 2.1× faster than FlashDrive without accuracy degradation on Alpamayo&nbsp;1.5 and Alpamayo-R1. On a Jetson AGX Thor, it speeds up Alpamayo&nbsp;2 Edge by 2.7× with no accuracy loss. These results demonstrate that driving context provides a new and complementary dimension for VLA inference optimization, improving the latency–accuracy trade-off toward real-time deployment on resource-constrained edge devices.</p>
+  </div>
+</section>
+
+<section class="alt" id="problem">
+  <div class="wrap">
+    <p class="eyebrow">Motivation</p>
+    <h2>The problem</h2>
+    <p class="lede">To drive a car, a VLA must plan in real time. Today’s driving VLAs miss the deadline by a wide margin, and they do the same work at every step.</p>
+    <figure class="reveal">
+      <img src="static/images/fig03.png" width="2600" height="577" alt="Three driving scenes: cruising behind a lead vehicle, turning left at a junction, waiting at a red light">
+      <figcaption><strong>What matters depends on the context.</strong> (a) When cruising, the lead vehicle far ahead is in the front camera. (b) When turning left at a junction, cross-traffic and a pedestrian are in the cross-left and cross-right cameras. (c) When waiting at a red light, only the light needs watching.</figcaption>
+    </figure>
+    <ul class="cards" style="--n: 4">
+      <li class="reveal" style="--c: var(--red)"><h3>A 100 ms deadline</h3><p>A planner at 10&nbsp;Hz has 100&nbsp;ms per step. At 50&nbsp;km/h the car moves <b>1.4&nbsp;m every 100&nbsp;ms</b>, so a late plan was made for a scene that has already changed.</p></li>
+      <li class="reveal" style="--c: var(--orange); --d: .08s"><h3>Perception is dense</h3><p>At every step the model encodes the newest frame of every camera. With four cameras this is <b>720 new tokens per step</b>.</p></li>
+      <li class="reveal" style="--c: #b7791f; --d: .16s"><h3>Reasoning is sequential</h3><p>The model writes its reasoning one token at a time before it computes the trajectory, which takes <b>two-thirds of each step</b>.</p></li>
+      <li class="reveal" style="--c: var(--blue); --d: .24s"><h3>Same work every step</h3><p>Alpamayo-R1 takes <b>830&nbsp;ms</b> on an H100 and <b>172&nbsp;ms</b> with FlashDrive, whether the car cruises on an empty road or turns at a busy junction.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <p class="eyebrow">Approach</p>
+    <h2>Method</h2>
+    <p class="lede">RT-Glance uses the model’s previous plan to decide what a VLA recomputes at each step. The VLA backbone is not retrained. Step through one window:</p>
+    <div class="reveal">
+      <div class="stage">
+        <img src="static/images/fig07.png" width="2600" height="1472" alt="RT-Glance in one window: context signals, view selection and token selection feed the encode and prefill stages">
+        <div class="spot"></div>
+      </div>
+      <ul class="steps">
+        <li><button type="button"><b>Step 1</b>Start from the previous trajectory</button></li>
+        <li><button type="button"><b>Step 2</b>Build a corridor around it</button></li>
+        <li><button type="button"><b>Step 3</b>Encode only the cameras that see it</button></li>
+        <li><button type="button"><b>Step 4</b>A learned Scorer ranks the tokens</button></li>
+        <li><button type="button"><b>Step 5</b>Refresh the top K; the rest stay stale</button></li>
+        <li><button type="button"><b>Then</b>No reasoning, one-pass action head</button></li>
+      </ul>
+    </div>
+    <ul class="cards">
+      <li class="reveal" style="--c: var(--red)"><h3>1 · Where to look</h3><p>RT-Glance moves the previous trajectory to the car’s current position and builds a <b>corridor</b> around it: the space the car will pass through, one car wide plus a margin. A camera that sees the corridor is encoded; the others are skipped.</p></li>
+      <li class="reveal" style="--c: var(--orange); --d: .08s"><h3>2 · What to refresh</h3><p>A small learned <b>Scorer</b> ranks the tokens by how likely each is to move the plan and selects the budget’s worth. Unselected tokens stay <b>stale rather than removed</b>, so the model still attends to the whole scene.</p></li>
+      <li class="reveal" style="--c: var(--blue); --d: .16s"><h3>3 · Staying correct and fast</h3><p>No token is more than <b>two seconds</b> old, and the whole scene is refreshed when the car is slow. The reasoning is closed right after the prompt, and the action head runs in <b>one pass instead of four</b>.</p></li>
+    </ul>
+    <ul class="chips reveal">
+      <li>Selection takes about 6 ms</li>
+      <li>Scorer trained in about a minute on a CPU</li>
+      <li>Built on FlashDrive’s streaming pipeline</li>
+      <li>Frozen VLA backbone</li>
+    </ul>
+  </div>
+</section>
+
+<section class="alt" id="results">
+  <div class="wrap stack">
+    <div>
+      <p class="eyebrow">Results</p>
+      <h2>The only method under the deadline</h2>
+      <p class="lede">Latency per step and accuracy on one H100, over 100 clips of the PhysicalAI-AV dataset.</p>
+      <div class="chart reveal">
+        <div class="toggle">
+          <button type="button">Alpamayo-R1</button>
+          <button type="button">Alpamayo 1.5</button>
+        </div>
+        <div class="bars">
+          <div class="bar" style="--c: var(--grey)"><span>Alpamayo-R1</span><div class="track"><div class="fill"></div><i>830 ms</i></div><em>ADE 1.73 m</em></div>
+          <div class="bar" style="--c: var(--blue)"><span>FlashDrive</span><div class="track"><div class="fill"></div><i>172 ms</i></div><em>ADE 1.62 m</em></div>
+          <div class="bar" style="--c: var(--red)"><span>RT-Glance</span><div class="track"><div class="fill"></div><i>81 ms</i></div><em>ADE 1.80 m</em></div>
+          <div class="bar" aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none"><span></span><div class="track" style="height: 100%"><div class="deadline" style="left: 8.333%"></div></div><em></em></div>
+        </div>
+        <p>ADE: average displacement error of the planned trajectory, lower is better.</p>
+      </div>
+    </div>
+    <div>
+      <h2>What RT-Glance refreshes</h2>
+      <p class="lede">Orange tokens are recomputed in this window; the others keep their KV entries from earlier windows. On the right: the plans of the original model, FlashDrive and RT-Glance against the logged path.</p>
+      <div class="carousel reveal">
+        <div class="slides">
+          <div class="slide"><img src="static/images/refresh_downtown.jpg" width="2200" height="284" alt="Refreshed tokens in the four cameras, downtown"><p><b>218 of 720</b> tokens refreshed downtown, next to a tram</p></div>
+          <div class="slide"><img src="static/images/refresh_night.jpg" width="2200" height="284" alt="Refreshed tokens in the four cameras, at night"><p><b>231 of 720</b> tokens refreshed at night, most of them in the front-tele camera</p></div>
+          <div class="slide"><img src="static/images/refresh_right_turn.jpg" width="2200" height="284" alt="Refreshed tokens in the four cameras, in a right turn"><p><b>281 of 720</b> tokens refreshed in a right turn; the cross-left camera is not encoded</p></div>
+          <div class="slide"><img src="static/images/refresh_stopped.jpg" width="2200" height="284" alt="Refreshed tokens in the four cameras, stopped"><p><b>720 of 720</b>: when the car is stopped, the whole scene is refreshed</p></div>
+        </div>
+        <div class="dots">
+          <button type="button">Downtown</button>
+          <button type="button">Night</button>
+          <button type="button">Right turn</button>
+          <button type="button">Stopped</button>
+        </div>
+      </div>
+    </div>
+    <div class="pair">
+      <figure class="reveal">
+        <img src="static/images/fig10.png" width="2600" height="1554" alt="Latency by stage and ADE of the original model, FlashDrive and RT-Glance on Alpamayo-R1 and Alpamayo 1.5">
+        <figcaption><strong>Where the time goes.</strong> Latency by stage and ADE on Alpamayo-R1 (top) and Alpamayo 1.5 (bottom).</figcaption>
+      </figure>
+      <figure class="reveal" style="--d: .1s">
+        <img src="static/images/fig11.png" width="2600" height="2388" alt="Distribution of the latency per window on each device">
+        <figcaption><strong>Latency per window on each device.</strong> On the H100, RT-Glance finishes 99% of its windows within 100&nbsp;ms; FlashDrive and the original model finish none.</figcaption>
+      </figure>
+    </div>
+    <div class="pair">
+      <figure class="reveal">
+        <img src="static/images/fig13.png" width="2600" height="1564" alt="Ablation on Alpamayo 1.5">
+        <figcaption><strong>Ablation on Alpamayo 1.5.</strong> Each row adds one part to the row above. Overall, RT-Glance is 3.6× faster than the base pipeline and more accurate.</figcaption>
+      </figure>
+      <figure class="reveal" style="--d: .1s">
+        <img src="static/images/fig15.png" width="2600" height="2409" alt="Alpamayo 2 Edge and Alpamayo 1.5 on an RTX 5060 Ti and a Jetson AGX Thor">
+        <figcaption><strong>Edge GPUs.</strong> RT-Glance speeds up Alpamayo 2 Edge by 2.9× on an RTX 5060 Ti and by 2.7× on a Jetson AGX Thor.</figcaption>
+      </figure>
+    </div>
+    <figure class="reveal">
+      <img src="static/images/fig16.png" width="2600" height="480" alt="Closed-loop driving metrics in AlpaSim">
+      <figcaption><strong>Closed-loop driving in AlpaSim.</strong> On the H100 NVL, RT-Glance is 2.2× faster than FlashDrive (79 vs. 175&nbsp;ms) with more stable plans, modest increases in trajectory and localization errors, and a small reduction in progress.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="bibtex">
+  <div class="wrap reveal">
+    <p class="eyebrow">Cite</p>
+    <h2>BibTeX</h2>
+    <p class="lede">If you find this work useful, please cite it.</p>
+    <div class="bibtex">
+      <button class="copy" type="button">Copy</button>
+<pre id="bib">@misc{thapamagar2026rtglance,
+  title  = {RT-Glance: Context-Aware Adaptive Reasoning for Driving VLAs},
+  author = {Thapa Magar, Bimal and Chen, Dawei and Li, Yingcong and
+            Zhang, Qingzhao and Liu, Liangkai},
+  year   = {2026}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">RT-Glance · Texas Tech University, Toyota InfoTech Labs, NJIT, University of Arizona</div>
+</footer>
+
+<script src="static/js/main.js"></script>
+</body>
+</html>
